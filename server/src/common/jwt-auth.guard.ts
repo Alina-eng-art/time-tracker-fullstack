@@ -1,0 +1,28 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { AuthRequest } from "./auth-request";
+
+@Injectable()
+export class JwtAuthGuard implements CanActivate {
+  constructor(private readonly jwt: JwtService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<AuthRequest>();
+    const [type, token] = (req.headers.authorization ?? "").split(" ");
+    if (type !== "Bearer" || !token) {
+      throw new UnauthorizedException("Missing bearer token");
+    }
+    try {
+      const payload = await this.jwt.verifyAsync<{ sub: string; email: string }>(token);
+      req.user = { id: payload.sub, email: payload.email };
+      return true;
+    } catch {
+      throw new UnauthorizedException("Invalid or expired token");
+    }
+  }
+}
